@@ -6,7 +6,7 @@
 <title>Painel de Pedidos Frutaí</title>
 <meta name="robots" content="noindex">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,500;0,600;0,700;0,800;1,600;1,800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,500;0,600;0,700;0,800;0,900;1,600;1,800;1,900&display=swap" rel="stylesheet">
 <style>
 /* Layout: faixa verde com abas; resumo do dia em cima, cartões de pedido em grade, um por pedido. */
 :root{
@@ -104,6 +104,25 @@ main{max-width:1120px;margin:0 auto;padding:16px 16px 48px;display:flex;flex-dir
 .ped .tot{display:flex;justify-content:space-between;font-weight:800;font-size:16px;border-top:1px dashed var(--linha);padding-top:8px}
 .ped .acoes{display:flex;gap:6px;flex-wrap:wrap}
 .vazio{color:var(--texto2);font-size:14px;padding:12px 0}
+.ofGrade{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,420px);gap:16px;align-items:start}
+@media (max-width:900px){.ofGrade{grid-template-columns:minmax(0,1fr)}}
+.ofItens{display:flex;flex-direction:column;gap:6px;max-height:460px;overflow:auto;padding-right:4px}
+.ofItem{display:grid;grid-template-columns:auto 44px minmax(0,1fr) 110px 110px;gap:10px;align-items:center;border:1px solid var(--linha);border-radius:12px;padding:8px 10px;background:var(--fundo)}
+.ofItem.sel{border-color:var(--laranja);background:var(--cartao)}
+.ofItem input[type=checkbox]{width:20px;height:20px;accent-color:var(--laranja)}
+.ofItem .mini-foto{width:44px;height:44px;border-radius:8px;object-fit:cover;background:var(--suave);display:grid;place-items:center;font-weight:800;color:var(--texto2)}
+.ofItem b{font-weight:700;font-size:14px;overflow-wrap:anywhere}
+.ofItem small{display:block;color:var(--texto2);font-size:12px}
+.ofItem input[type=text]{border:1px solid var(--linha);background:var(--cartao);border-radius:8px;padding:8px 9px;width:100%;min-width:0}
+.ofItem label{font-size:11px;font-weight:700;color:var(--texto2);display:block;margin-bottom:2px}
+@media (max-width:560px){.ofItem{grid-template-columns:auto 40px minmax(0,1fr)}.ofItem .pr{grid-column:2/-1}}
+.prev{background:var(--suave);border-radius:14px;padding:10px;display:flex;justify-content:center}
+.prev canvas{width:100%;max-width:380px;height:auto;border-radius:10px;box-shadow:0 4px 14px rgba(0,0,0,.18);display:block}
+.seg{display:flex;border:1px solid var(--linha);border-radius:10px;overflow:hidden;background:var(--cartao)}
+.seg button{border:0;background:transparent;padding:8px 12px;font-weight:700;font-size:13px;cursor:pointer;color:var(--texto2);flex:1}
+.seg button[aria-pressed="true"]{background:var(--verde);color:#fff}
+.ofSalva{border:1px solid var(--linha);border-radius:12px;padding:10px 12px;display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap;background:var(--fundo)}
+.ofSalva + .ofSalva{margin-top:8px}
 .cupGrade{display:grid;grid-template-columns:minmax(0,360px) minmax(0,1fr);gap:16px;align-items:start}
 @media (max-width:820px){.cupGrade{grid-template-columns:minmax(0,1fr)}}
 .cup{border:1px solid var(--linha);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:8px;background:var(--fundo)}
@@ -167,6 +186,7 @@ td small{display:block;font-size:11.5px;color:var(--texto2);margin-top:3px}
     <nav class="abas" id="abas" role="tablist" aria-label="Seções" hidden>
       <button role="tab" data-aba="pedidos" aria-selected="true">Pedidos</button>
       <button role="tab" data-aba="produtos" aria-selected="false">Produtos e preços</button>
+      <button role="tab" data-aba="ofertas" aria-selected="false">Ofertas</button>
       <button role="tab" data-aba="cupons" aria-selected="false">Cupons</button>
       <button role="tab" data-aba="loja" aria-selected="false">Loja</button>
     </nav>
@@ -240,6 +260,34 @@ td small{display:block;font-size:11.5px;color:var(--texto2);margin-top:3px}
       <div class="rodape-m">Fotos do Unsplash, de uso livre. Não achou? Use o botão Foto para enviar a sua.</div>
     </div>
   </div>
+
+  <!-- OFERTAS -->
+  <section id="aba-ofertas" hidden style="display:flex;flex-direction:column;gap:16px">
+    <div class="ofGrade">
+      <div class="cartao">
+        <h2 id="ofTit">Criar oferta</h2>
+        <p class="nota">Marque os produtos, coloque o preço da oferta e as datas. A arte fica pronta ao lado, em JPEG, para mandar no WhatsApp e no Instagram. O preço do site não muda.</p>
+        <div class="campo"><label for="ofTitulo">Título da arte</label><input id="ofTitulo" maxlength="28" value="Ofertas da semana"></div>
+        <div class="duo">
+          <div class="campo"><label for="ofIni">Começa em</label><input type="date" id="ofIni"></div>
+          <div class="campo"><label for="ofFim">Termina em</label><input type="date" id="ofFim"></div>
+        </div>
+        <div class="barra" style="justify-content:space-between"><b style="font-size:14px">Produtos <span id="ofConta" class="nota"></span></b><input id="ofBusca" type="search" placeholder="Procurar produto" style="border:1px solid var(--linha);border-radius:10px;padding:8px 10px;background:var(--fundo);min-width:0;flex:1;max-width:240px"></div>
+        <div class="ofItens" id="ofItens"></div>
+        <div class="barra"><button class="btn pri" type="button" id="ofSalvar">Salvar oferta</button><button class="btn" type="button" id="ofNova">Nova oferta</button><span class="msg" id="ofMsg" role="status"></span></div>
+      </div>
+      <div class="cartao">
+        <div class="seg" role="group" aria-label="Formato da arte"><button type="button" data-fmt="feed" aria-pressed="true">Feed do Instagram</button><button type="button" data-fmt="story" aria-pressed="false">Story e status</button></div>
+        <div class="prev"><canvas id="ofCanvas" width="1080" height="1350" aria-label="Prévia da arte da oferta"></canvas></div>
+        <div class="barra"><button class="btn pri" type="button" id="ofCompart">Compartilhar</button><button class="btn" type="button" id="ofBaixar">Baixar JPEG</button><button class="btn" type="button" id="ofTexto">Copiar texto</button></div>
+        <p class="nota" id="ofNota">No celular, "Compartilhar" abre o WhatsApp e o Instagram direto. No computador, use "Baixar JPEG".</p>
+      </div>
+    </div>
+    <div class="cartao">
+      <h2>Ofertas salvas</h2>
+      <div id="ofLista"><p class="vazio">Nenhuma oferta salva ainda.</p></div>
+    </div>
+  </section>
 
   <!-- CUPONS -->
   <section id="aba-cupons" hidden style="display:flex;flex-direction:column;gap:16px">
@@ -356,6 +404,9 @@ function backend(){
       salvarLoja(d){ return F.setDoc(F.doc(db,"publico","loja"),d); },
       verCupons(cb,err){ return F.onSnapshot(F.collection(db,"cupons"),s=>cb(s.docs.map(d=>Object.assign({codigo:d.id},d.data()))),err); },
       salvarCupom(cod,d){ return F.setDoc(F.doc(db,"cupons",cod),d); },
+      verOfertas(cb,err){ return F.onSnapshot(F.collection(db,"ofertas"),s=>cb(s.docs.map(d=>Object.assign({id:d.id},d.data()))),err); },
+      salvarOferta(id,d){ return F.setDoc(F.doc(db,"ofertas",id),d); },
+      apagarOferta(id){ return F.deleteDoc(F.doc(db,"ofertas",id)); },
       apagarCupom(cod){ return F.deleteDoc(F.doc(db,"cupons",cod)); },
       async contarUsos(cod){ const r=await F.getCountFromServer(F.query(F.collection(db,"pedidos"),F.where("cupom","==",cod))); return r.data().count; },
       verPrecos(cb){ return F.onSnapshot(F.doc(db,"config","precos"),s=>cb(s.exists()?(s.data().itens||{}):{}),()=>{}); }
@@ -591,6 +642,179 @@ const linkCli = (() => { try{ return new URL("../", location.href).href; }catch(
 $("linkCli").textContent = linkCli;
 $("linkCopiar").addEventListener("click", () => { const b=$("linkCopiar"); try{ navigator.clipboard.writeText(linkCli).then(()=>{ b.textContent="Copiado"; setTimeout(()=>{ b.textContent="Copiar link"; },2000); },()=>{}); }catch(e){} });
 
+/* ---------- ofertas ---------- */
+let ofertas=[], ofSel={}, ofEdit=null, ofFmt="feed", ofImgs={}, ofTimer=0;
+const OF = {verde:"#0E5A36", verdeEsc:"#09422A", laranja:"#FF7A00", manga:"#FFC107", creme:"#FBF7F1", tinta:"#16271E", suave:"#5C6B62"};
+function produtosOferta(){ return Object.keys(cat).map(id=>Object.assign({id},cat[id])).filter(p=>p.nome).sort((a,b)=>a.nome.localeCompare(b.nome,"pt-BR")); }
+function hojeOf(){ return tzDate(new Date()); }
+function somaDiasOf(s,n){ const d=new Date(s+"T12:00:00"); d.setDate(d.getDate()+n); return tzDate(d); }
+function dataCurta(s){ if(!s) return ""; const p=s.split("-"); return p[2]+"/"+p[1]; }
+function unRot(u){ return u==="un"?"unid.":(u||"kg"); }
+function selecionados(){ return Object.keys(ofSel).filter(id=>ofSel[id]&&cat[id]).map(id=>({id,nome:cat[id].nome,un:cat[id].un||"kg",de:+cat[id].preco||0,por:lerValor(ofSel[id].por)})); }
+function pctTxt(id){ const s=ofSel[id], de=cat[id]&&+cat[id].preco, v=s?lerValor(s.por):NaN; return s&&!isNaN(v)&&v>0&&de>v?'<b style="color:var(--bom)">−'+Math.round((1-v/de)*100)+'%</b>':''; }
+function desenharOfItens(){
+  const t=semAcento($("ofBusca").value.trim()), lista=produtosOferta().filter(p=>!t||semAcento(p.nome).includes(t));
+  const n=Object.keys(ofSel).filter(id=>ofSel[id]).length;
+  $("ofConta").textContent = "("+n+" de até 6 escolhidos)";
+  $("ofItens").innerHTML = lista.length ? lista.map(p=>{ const s=ofSel[p.id], url=p.foto?(fotos[p.id]&&fotos[p.id].img)||"":galFoto(p.img);
+    return '<div class="ofItem'+(s?" sel":"")+'"><input type="checkbox" data-ofck="'+esc(p.id)+'"'+(s?" checked":"")+' aria-label="Incluir '+esc(p.nome)+'">'+
+      (url?'<img class="mini-foto" alt="" src="'+esc(url)+'">':'<span class="mini-foto">'+esc(p.nome.charAt(0).toUpperCase())+'</span>')+
+      '<div><b>'+esc(p.nome)+'</b><small>Site: '+brl(p.preco)+' / '+esc(unRot(p.un))+'</small></div>'+
+      '<div class="pr"><label for="ofp-'+esc(p.id)+'">Preço da oferta</label><input type="text" inputmode="decimal" id="ofp-'+esc(p.id)+'" data-ofpor="'+esc(p.id)+'" value="'+esc(s?s.por:"")+'" placeholder="'+campoValor(p.preco)+'"'+(s?"":" disabled")+'></div>'+
+      '<div class="pr"><small data-ofpct="'+esc(p.id)+'">'+pctTxt(p.id)+'</small></div></div>'; }).join("")
+    : '<p class="vazio">Nenhum produto com esse nome. Cadastre os produtos na aba "Produtos e preços".</p>';
+}
+$("ofBusca").addEventListener("input", desenharOfItens);
+$("ofItens").addEventListener("change", e => {
+  const ck=e.target.closest("[data-ofck]"); if(!ck) return;
+  const id=ck.dataset.ofck;
+  if(ck.checked){
+    if(Object.keys(ofSel).filter(k=>ofSel[k]).length>=6){ ck.checked=false; $("ofMsg").textContent="A arte cabe até 6 produtos."; $("ofMsg").className="msg erro"; return; }
+    ofSel[id]={por:campoValor(cat[id].preco)};
+  } else delete ofSel[id];
+  $("ofMsg").textContent=""; desenharOfItens(); agendarArte();
+  const inp=$("ofItens").querySelector('[data-ofpor="'+id+'"]'); if(inp&&ck.checked){ inp.focus(); inp.select(); }
+});
+$("ofItens").addEventListener("input", e => { const inp=e.target.closest("[data-ofpor]"); if(!inp) return; const id=inp.dataset.ofpor; if(ofSel[id]) ofSel[id].por=inp.value; const pc=$("ofItens").querySelector('[data-ofpct="'+id+'"]'); if(pc) pc.innerHTML=pctTxt(id); agendarArte(); });
+["ofTitulo","ofIni","ofFim"].forEach(id=>$(id).addEventListener("input", agendarArte));
+document.querySelectorAll("[data-fmt]").forEach(b=>b.addEventListener("click",()=>{ ofFmt=b.dataset.fmt; document.querySelectorAll("[data-fmt]").forEach(x=>x.setAttribute("aria-pressed",x===b?"true":"false")); agendarArte(); }));
+function agendarArte(){ clearTimeout(ofTimer); ofTimer=setTimeout(desenharArte,120); }
+
+/* Fotos para a arte: carregadas com permissão de uso no canvas (CORS). */
+function carregarImg(src){
+  if(ofImgs[src]) return ofImgs[src];
+  ofImgs[src]=new Promise(ok=>{ const im=new Image(); im.crossOrigin="anonymous"; im.onload=()=>ok(im); im.onerror=()=>ok(null); im.src=src; });
+  return ofImgs[src];
+}
+async function fotoDaOferta(id){
+  const p=cat[id]; if(!p) return null;
+  if(p.foto){ let img=fotos[id]&&fotos[id].v===p.foto?fotos[id].img:""; if(!img){ try{ img=await be.lerFoto(id); }catch(e){} } return img?carregarImg(img):null; }
+  const g=GALERIA.find(x=>x.f===p.img)||(p.img==="manga-rosa"&&GALERIA.find(x=>x.f==="manga"));
+  return g ? carregarImg("https://images.unsplash.com/photo-"+g.u+"?w=600&h=600&fit=crop&crop=entropy&auto=format&q=80") : null;
+}
+function rr(c,x,y,w,h,r){ c.beginPath(); c.moveTo(x+r,y); c.arcTo(x+w,y,x+w,y+h,r); c.arcTo(x+w,y+h,x,y+h,r); c.arcTo(x,y+h,x,y,r); c.arcTo(x,y,x+w,y,r); c.closePath(); }
+function cabe(c,txt,max,peso,tam,min){ let t=tam; do{ c.font=peso+" "+t+"px Montserrat"; if(c.measureText(txt).width<=max) return t; t-=2; }while(t>min); c.font=peso+" "+min+"px Montserrat"; return min; }
+function fmtBRL(v){ return "R$ "+(+v).toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2}); }
+async function desenharArte(){
+  const cv=$("ofCanvas"), W=1080, H=ofFmt==="story"?1920:1350;
+  cv.width=W; cv.height=H; const c=cv.getContext("2d");
+  try{ await Promise.all(["900 40px Montserrat","italic 900 40px Montserrat","800 40px Montserrat","700 40px Montserrat","italic 600 40px Montserrat"].map(f=>document.fonts.load(f))); }catch(e){}
+  const itens=selecionados(), logo=await carregarImg("../marca/frutai-logo.png");
+  const fotosIt=await Promise.all(itens.map(i=>fotoDaOferta(i.id)));
+  // fundo
+  c.fillStyle=OF.creme; c.fillRect(0,0,W,H);
+  let g=c.createRadialGradient(W*0.82,-60,20,W*0.82,-60,620); g.addColorStop(0,"rgba(255,193,7,.38)"); g.addColorStop(1,"rgba(255,193,7,0)"); c.fillStyle=g; c.fillRect(0,0,W,H);
+  const st = ofFmt==="story";
+  let y = st?190:56;
+  if(logo){ const lw=st?520:(itens.length>4?340:400), lh=lw*logo.height/logo.width; c.drawImage(logo,(W-lw)/2,y,lw,lh); y+=lh+(st?34:18); }
+  // título
+  const tit=($("ofTitulo").value.trim()||"Ofertas da semana").toUpperCase();
+  c.textAlign="center"; c.textBaseline="alphabetic"; c.fillStyle=OF.laranja;
+  const tt=cabe(c,tit,W-120,"italic 900",st?112:96,48); y+=tt*0.86; c.fillText(tit,W/2,y);
+  // validade
+  const ini=$("ofIni").value, fim=$("ofFim").value;
+  const val = ini&&fim ? "Válido de "+dataCurta(ini)+" a "+dataCurta(fim) : fim ? "Válido até "+dataCurta(fim) : ini ? "A partir de "+dataCurta(ini) : "Enquanto durar o estoque";
+  c.font="800 "+(st?38:34)+"px Montserrat"; const vw=c.measureText(val).width+64, vh=st?66:60; y+=st?34:26;
+  c.fillStyle=OF.verde; rr(c,(W-vw)/2,y,vw,vh,vh/2); c.fill(); c.fillStyle="#fff"; c.textBaseline="middle"; c.fillText(val,W/2,y+vh/2+2); c.textBaseline="alphabetic";
+  y+=vh+(st?40:30);
+  // grade
+  const rodape=st?250:150, area=H-y-rodape, n=Math.max(1,itens.length), cols=n===1?1:n<=4?2:3, rows=Math.ceil(n/cols), gap=st?26:22, mx=st?50:56;
+  const cw=(W-2*mx-(cols-1)*gap)/cols, ch=Math.min((area-(rows-1)*gap)/rows, cw*1.45);
+  const k=Math.min(1.25,cw/460)*(st?1.15:1), gy=y+(area-(rows*ch+(rows-1)*gap))/2;
+  const temDe=itens.some(z=>z.de>(isNaN(z.por)||z.por<=0?z.de:z.por));
+  if(!itens.length){ c.fillStyle=OF.suave; c.font="700 40px Montserrat"; c.fillText("Marque os produtos da oferta",W/2,y+area/2); }
+  itens.forEach((it,i)=>{
+    const col=i%cols, row=Math.floor(i/cols), naLinha=Math.min(cols,n-row*cols), off=(cols-naLinha)*(cw+gap)/2;
+    const x=mx+off+col*(cw+gap), yy=gy+row*(ch+gap), pad=Math.round(12*k)+2;
+    c.save(); c.shadowColor="rgba(22,39,30,.16)"; c.shadowBlur=24; c.shadowOffsetY=8; c.fillStyle="#fff"; rr(c,x,yy,cw,ch,30*k); c.fill(); c.restore();
+    const txtH=(temDe?150:112)*k+28, ph=ch-txtH;
+    c.save(); rr(c,x+pad,yy+pad,cw-2*pad,ph-pad,22*k); c.clip();
+    const im=fotosIt[i];
+    if(im){ const r=Math.max((cw-2*pad)/im.width,(ph-pad)/im.height), iw=im.width*r, ih=im.height*r; c.drawImage(im,x+pad+(cw-2*pad-iw)/2,yy+pad+(ph-pad-ih)/2,iw,ih); }
+    else { c.fillStyle="#F1E7D6"; c.fillRect(x+pad,yy+pad,cw-2*pad,ph-pad); c.fillStyle=OF.suave; c.font="900 "+Math.round(Math.min(ph,cw)*0.4)+"px Montserrat"; c.textBaseline="middle"; c.fillText(it.nome.charAt(0).toUpperCase(),x+cw/2,yy+pad+(ph-pad)/2); c.textBaseline="alphabetic"; }
+    c.restore();
+    const por=isNaN(it.por)||it.por<=0?it.de:it.por;
+    if(it.de>por){ const pct="-"+Math.round((1-por/it.de)*100)+"%", fs=Math.round(34*k); c.font="900 "+fs+"px Montserrat"; const bw=c.measureText(pct).width+fs, bh=fs*1.5;
+      c.fillStyle=OF.laranja; rr(c,x+cw-pad-bw-10*k,yy+pad+10*k,bw,bh,bh/2); c.fill(); c.fillStyle="#fff"; c.textBaseline="middle"; c.fillText(pct,x+cw-pad-bw/2-10*k,yy+pad+10*k+bh/2+1); c.textBaseline="alphabetic"; }
+    let ty=yy+ph+46*k;
+    c.fillStyle=OF.tinta; cabe(c,it.nome,cw-28,"800",Math.round(42*k),18); c.fillText(it.nome,x+cw/2,ty);
+    if(temDe){ ty+=38*k; if(it.de>por){ const de="de "+fmtBRL(it.de); c.font="700 "+Math.round(26*k)+"px Montserrat"; const dw=c.measureText(de).width;
+      c.fillStyle="#8A968F"; c.fillText(de,x+cw/2,ty); c.strokeStyle="#8A968F"; c.lineWidth=3*k; c.beginPath(); c.moveTo(x+cw/2-dw/2-4,ty-9*k); c.lineTo(x+cw/2+dw/2+4,ty-9*k); c.stroke(); } }
+    ty+=58*k;
+    const preco=fmtBRL(por), un="/"+unRot(it.un); let ps=Math.round(56*k), us=Math.round(26*k);
+    const medir=()=>{ c.font="900 "+ps+"px Montserrat"; const pw=c.measureText(preco).width; c.font="700 "+us+"px Montserrat"; return [pw,c.measureText(un).width]; };
+    let [pw,uw]=medir(); while(pw+uw+6>cw-24&&ps>20){ ps-=2; us=Math.max(14,us-1); [pw,uw]=medir(); }
+    const sx=x+cw/2-(pw+uw+6)/2;
+    c.textAlign="left"; c.fillStyle=OF.verde; c.font="900 "+ps+"px Montserrat"; c.fillText(preco,sx,ty);
+    c.fillStyle=OF.suave; c.font="700 "+us+"px Montserrat"; c.fillText(un,sx+pw+6,ty); c.textAlign="center";
+  });
+  // rodapé
+  const fy=H-rodape+(st?40:10);
+  c.fillStyle=OF.laranja; c.beginPath(); c.moveTo(0,fy+40); c.quadraticCurveTo(W/2,fy-30,W,fy+40); c.lineTo(W,H); c.lineTo(0,H); c.closePath(); c.fill();
+  c.fillStyle=OF.manga; c.beginPath(); c.ellipse(W-40,H+30,260,110,0,0,Math.PI*2); c.fill();
+  c.fillStyle=OF.verde; c.beginPath(); c.ellipse(W+40,H+40,150,90,0,0,Math.PI*2); c.fill();
+  c.fillStyle="#fff"; c.textAlign="center";
+  const chamada = st ? "Peça pelo link e receba em casa" : "Peça pelo link da bio";
+  c.font="900 "+(st?50:46)+"px Montserrat"; c.fillText(chamada,W/2,fy+(st?110:92));
+  c.font="italic 600 "+(st?32:28)+"px Montserrat"; c.fillText("Frutaí · Hortifrúti Ceasa Teresina",W/2,fy+(st?160:132));
+}
+function nomeArquivo(){ const ini=$("ofIni").value, fim=$("ofFim").value; return "Frutai-oferta-"+(ofFmt==="story"?"story":"feed")+(ini?"-"+ini:"")+(fim?"-a-"+fim:"")+".jpg"; }
+function arteBlob(){ return new Promise((ok,falha)=>{ try{ $("ofCanvas").toBlob(b=>b?ok(b):falha(new Error("vazio")),"image/jpeg",0.92); }catch(e){ falha(e); } }); }
+function avisoOf(t,erro){ const m=$("ofMsg"); m.textContent=t; m.className="msg"+(erro?" erro":""); }
+$("ofBaixar").addEventListener("click", async () => {
+  await desenharArte();
+  try{ const b=await arteBlob(), u=URL.createObjectURL(b), a=document.createElement("a"); a.href=u; a.download=nomeArquivo(); document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(u),4000); avisoOf("Imagem baixada."); }
+  catch(e){ avisoOf("Não consegui gerar a imagem. Alguma foto pode estar bloqueada; troque a foto do produto e tente de novo.",true); }
+});
+$("ofCompart").addEventListener("click", async () => {
+  await desenharArte();
+  try{
+    const b=await arteBlob(), f=new File([b],nomeArquivo(),{type:"image/jpeg"});
+    if(navigator.canShare && navigator.canShare({files:[f]})) await navigator.share({files:[f], title:"Ofertas Frutaí", text:textoOferta()});
+    else { $("ofBaixar").click(); avisoOf("Este aparelho não compartilha direto; baixei a imagem para você enviar."); }
+  }catch(e){ if(e&&e.name==="AbortError") return; avisoOf("Não consegui compartilhar. Use \"Baixar JPEG\".",true); }
+});
+function textoOferta(){
+  const it=selecionados(), ini=$("ofIni").value, fim=$("ofFim").value;
+  const val = ini&&fim ? "Válido de "+dataCurta(ini)+" a "+dataCurta(fim) : fim ? "Válido até "+dataCurta(fim) : "";
+  return "🍊 *"+($("ofTitulo").value.trim()||"Ofertas da semana")+" da Frutaí* 🥬\n"+(val?val+"\n":"")+"\n"+
+    it.map(i=>{ const por=isNaN(i.por)||i.por<=0?i.de:i.por; return "• "+i.nome+": "+(i.de>por?"~"+fmtBRL(i.de)+"~ por ":"")+"*"+fmtBRL(por)+"/"+unRot(i.un)+"*"; }).join("\n")+
+    "\n\n🛵 Peça pelo site e receba em casa:\n"+linkCli+"\n\nFrutaí, frescor que chama!";
+}
+$("ofTexto").addEventListener("click", () => { const b=$("ofTexto"), t=textoOferta(); try{ navigator.clipboard.writeText(t).then(()=>{ b.textContent="Texto copiado"; setTimeout(()=>{ b.textContent="Copiar texto"; },2000); },()=>avisoOf("Não consegui copiar.",true)); }catch(e){ avisoOf("Não consegui copiar.",true); } });
+function novaOferta(){ ofEdit=null; ofSel={}; $("ofTitulo").value="Ofertas da semana"; const h=hojeOf(); $("ofIni").value=h; $("ofFim").value=somaDiasOf(h,6); $("ofTit").textContent="Criar oferta"; avisoOf(""); desenharOfItens(); agendarArte(); }
+$("ofNova").addEventListener("click", novaOferta);
+$("ofSalvar").addEventListener("click", () => {
+  const it=selecionados(), ini=$("ofIni").value, fim=$("ofFim").value;
+  if(!it.length) return avisoOf("Marque pelo menos um produto.",true);
+  const ruim=it.find(i=>isNaN(i.por)||i.por<=0); if(ruim) return avisoOf("Confira o preço da oferta de "+ruim.nome+".",true);
+  if(!ini||!fim) return avisoOf("Coloque o dia que começa e o dia que termina.",true);
+  if(fim<ini) return avisoOf("O dia que termina precisa ser depois do dia que começa.",true);
+  const id=ofEdit||("of"+Date.now().toString(36));
+  const d={titulo:$("ofTitulo").value.trim()||"Ofertas da semana",inicio:ini,fim:fim,itens:it.map(i=>({id:i.id,nome:i.nome,un:i.un,de:i.de,por:i.por})),criado:(ofertas.find(o=>o.id===id)||{}).criado||Date.now()};
+  avisoOf("Salvando…");
+  be.salvarOferta(id,d).then(()=>{ ofEdit=id; $("ofTit").textContent="Editar oferta"; avisoOf("Oferta salva."); }).catch(()=>avisoOf("Não foi possível salvar. Confira a internet.",true));
+});
+function situacaoOf(o){ const h=hojeOf(); if(h<o.inicio) return ["Agendada","st saiu"]; if(h>o.fim) return ["Encerrada","st cancelado"]; return ["Valendo","st entregue"]; }
+function desenharOfertasSalvas(){
+  if(!ofertas.length){ $("ofLista").innerHTML='<p class="vazio">Nenhuma oferta salva ainda.</p>'; return; }
+  $("ofLista").innerHTML = ofertas.slice().sort((a,b)=>(b.inicio||"").localeCompare(a.inicio||"")).map(o=>{ const s=situacaoOf(o);
+    return '<div class="ofSalva"><div><b>'+esc(o.titulo)+'</b> <span class="'+s[1]+'">'+s[0]+'</span><div class="nota">'+dataCurta(o.inicio)+' a '+dataCurta(o.fim)+' · '+esc((o.itens||[]).map(i=>i.nome).join(", "))+'</div></div>'+
+      '<div class="acoes" style="display:flex;gap:6px"><button class="btn mini" type="button" data-ofabrir="'+esc(o.id)+'">Abrir</button><button class="btn mini perigo" type="button" data-ofapagar="'+esc(o.id)+'">Excluir</button></div></div>'; }).join("");
+}
+$("ofLista").addEventListener("click", e => {
+  const ab=e.target.closest("[data-ofabrir]"), ap=e.target.closest("[data-ofapagar]");
+  if(ab){ const o=ofertas.find(x=>x.id===ab.dataset.ofabrir); if(!o) return; ofEdit=o.id; ofSel={};
+    (o.itens||[]).forEach(i=>{ if(cat[i.id]) ofSel[i.id]={por:campoValor(i.por)}; });
+    $("ofTitulo").value=o.titulo||""; $("ofIni").value=o.inicio||""; $("ofFim").value=o.fim||""; $("ofTit").textContent="Editar oferta";
+    const faltam=(o.itens||[]).filter(i=>!cat[i.id]).map(i=>i.nome); avisoOf(faltam.length?"Saíram do cadastro: "+faltam.join(", ")+".":"",!!faltam.length);
+    desenharOfItens(); agendarArte(); window.scrollTo({top:0,behavior:"smooth"}); }
+  else if(ap){ if(ap.dataset.certeza){ be.apagarOferta(ap.dataset.ofapagar).catch(erroFb); if(ofEdit===ap.dataset.ofapagar) novaOferta(); }
+    else { ap.dataset.certeza="1"; ap.textContent="Confirmar exclusão"; setTimeout(()=>{ if(ap.isConnected){ delete ap.dataset.certeza; ap.textContent="Excluir"; } },4000); } }
+});
+document.querySelector('[data-aba="ofertas"]').addEventListener("click", () => { desenharOfItens(); agendarArte(); });
+(function(){ const h=hojeOf(); $("ofIni").value=h; $("ofFim").value=somaDiasOf(h,6); })();
+
 /* ---------- cupons ---------- */
 let cupons=[], editCupom=null, usos={};
 const dataBR = s => s ? s.split("-").reverse().join("/") : "";
@@ -655,7 +879,7 @@ $("cpLista").addEventListener("click", e => {
 rotValorCupom();
 
 /* ---------- abas e login ---------- */
-const ABAS=["pedidos","produtos","cupons","loja"];
+const ABAS=["pedidos","produtos","ofertas","cupons","loja"];
 function abrir(a){ if(!ABAS.includes(a)) a="pedidos"; ABAS.forEach(x=>{ $("aba-"+x).hidden = x!==a; }); document.querySelectorAll("#abas button").forEach(b=>b.setAttribute("aria-selected", b.dataset.aba===a?"true":"false")); }
 $("abas").addEventListener("click", e => { const b=e.target.closest("button"); if(b){ abrir(b.dataset.aba); try{ location.hash=b.dataset.aba; }catch(_){} } });
 window.addEventListener("hashchange", () => abrir(location.hash.slice(1)));
@@ -666,6 +890,7 @@ function entrou(){
   ouvirDia();
   paradas.push(be.verCatalogo(i => { cat=i||{}; if(!sujo){ doCatalogo(); desenharProdutos(); } }, erroFb));
   paradas.push(be.verLoja(l => { loja=l||{}; if(document.activeElement && $("fLoja").contains(document.activeElement)) return; preencherLoja(); }, erroFb));
+  paradas.push(be.verOfertas(l => { ofertas=l||[]; desenharOfertasSalvas(); }, () => { $("ofLista").innerHTML='<p class="vazio">Não consegui carregar as ofertas salvas.</p>'; }));
   paradas.push(be.verCupons(l => { cupons=l||[]; desenharCupons(); }, () => { $("cpLista").innerHTML='<p class="vazio">Não consegui carregar os cupons. Confira se as regras do Firestore incluem a coleção de cupons.</p>'; }));
   paradas.push(be.verPrecos(p => { precos=p||{}; if(!sujo) desenharProdutos(); else desenharProdutos(); }));
 }
