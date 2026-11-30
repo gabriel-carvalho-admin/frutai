@@ -80,6 +80,13 @@ h3{margin:0;font-weight:800;font-size:13px;text-transform:uppercase;letter-spaci
 .linhas{display:flex;flex-direction:column;gap:6px;font-size:14px}
 .linhas div{display:flex;justify-content:space-between;gap:12px}
 .linhas div span:first-child{overflow-wrap:anywhere}
+.cupom{display:flex;gap:8px}
+.cupom input{flex:1;min-width:0;border:1px solid var(--linha);background:var(--fundo);border-radius:10px;padding:11px 12px;text-transform:uppercase;font-weight:700;letter-spacing:.04em}
+.cupom input::placeholder{text-transform:none;letter-spacing:0;font-weight:600}
+.cupom .btn{flex:none}
+.cupomMsg{font-size:13px;font-weight:700;min-height:1.2em;margin-top:-4px}
+.cupomMsg.ok{color:var(--bom)} .cupomMsg.erro{color:var(--ruim)} .cupomMsg.aviso{color:var(--alerta)}
+.linhas .desc{color:var(--bom);font-weight:700}
 .linhas .tot{border-top:1px dashed var(--linha);padding-top:8px;font-weight:800;font-size:17px}
 .campo{display:flex;flex-direction:column;gap:5px;min-width:0}
 .campo label,.campo .rot{font-size:12.5px;font-weight:700;color:var(--texto2)}
@@ -141,6 +148,11 @@ footer a{color:inherit}
   <section class="cartao" id="secPedido" hidden>
     <h2>Seu pedido</h2>
     <div class="linhas" id="resumo"></div>
+    <form class="cupom" id="fCupom" novalidate>
+      <input id="cupomIn" maxlength="20" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Tem cupom? Digite aqui" aria-label="Código do cupom">
+      <button class="btn" type="submit" id="cupomBtn">Aplicar</button>
+    </form>
+    <div class="cupomMsg" id="cupomMsg" role="status"></div>
     <p class="nota">Produtos vendidos por kg são pesados na hora de separar, então o valor final pode variar um pouco.</p>
   </section>
 
@@ -249,7 +261,7 @@ const dig = s => String(s||"").replace(/\D/g,"");
 function lerValor(txt){ let s=String(txt||"").replace(/[R$\s]/g,""); if(!s) return NaN; if(s.includes(",")) s=s.replace(/\./g,"").replace(",","."); const n=parseFloat(s); return isFinite(n)&&n>0?r2(n):NaN; }
 const guarda = { get(k){ try{ return JSON.parse(localStorage.getItem(k)); }catch(e){ return null; } }, set(k,v){ try{ v==null?localStorage.removeItem(k):localStorage.setItem(k,JSON.stringify(v)); }catch(e){} } };
 
-let filtroCat = "Todos", fotos = {};
+let filtroCat = "Todos", fotos = {}, cupom = null;
 let itens = {}, loja = {aberta:true,taxaEntrega:0,minimo:0}, carrinho = {}, local = null, be = null, pararAcomp = null, carregouCat = false;
 
 /* ---------- backend ---------- */
@@ -262,6 +274,7 @@ function backend(){
       verCatalogo(cb,err){ return F.onSnapshot(F.doc(db,"publico","catalogo"),s=>cb(s.exists()?(s.data().itens||{}):{}),err); },
       async lerFoto(id){ const s=await F.getDoc(F.doc(db,"publico","foto_"+id)); return s.exists()?(s.data().img||""):""; },
       verLoja(cb){ return F.onSnapshot(F.doc(db,"publico","loja"),s=>cb(s.exists()?s.data():{}),()=>{}); },
+      async lerCupom(cod){ const s=await F.getDoc(F.doc(db,"cupons",cod)); return s.exists()?s.data():null; },
       async criarPedido(d){ const ref=F.doc(F.collection(db,"pedidos")); await F.setDoc(ref,Object.assign({},d,{criado:F.serverTimestamp()})); return ref.id; },
       verPedido(id,cb,err){ return F.onSnapshot(F.doc(db,"pedidos",id),s=>cb(s.exists()?s.data():null),err); }
     };
@@ -326,17 +339,72 @@ function fotoDe(p){
 function linhasCarrinho(){
   return Object.keys(carrinho).filter(id=>itens[id]&&itens[id].ativo!==false&&itens[id].preco>0).map(id => { const p=itens[id]; return {n:p.nome,q:carrinho[id],un:p.un||"kg",p:p.preco,v:r2(carrinho[id]*p.preco)}; });
 }
-function totais(){
-  const ls = linhasCarrinho(), sub = r2(ls.reduce((s,l)=>s+l.v,0)), ent = ls.length ? r2(+loja.taxaEntrega||0) : 0;
-  return {ls, sub, ent, total:r2(sub+ent)};
+/* Cupom: desconto em % ou em R$, frete grátis, ou os dois. Vale só se o pedido atingir o mínimo do cupom. */
+function efeitoCupom(sub, ent){
+  if(!cupom) return {vale:false, desc:0, frete:false};
+  if(sub < (+cupom.minimo||0)) return {vale:false, desc:0, frete:false, falta:r2((+cupom.minimo||0)-sub)};
+  let desc = 0;
+  if(cupom.tipo==="percentual") desc = r2(sub*Math.min(100,Math.max(0,+cupom.valor||0))/100);
+  else if(cupom.tipo==="valor") desc = r2(Math.min(sub, Math.max(0,+cupom.valor||0)));
+  const frete = !!cupom.freteGratis && ent>0;
+  return {vale:true, desc, frete};
 }
+function totais(){
+  const ls = linhasCarrinho(), sub = r2(ls.reduce((s,l)=>s+l.v,0)), entBase = ls.length ? r2(+loja.taxaEntrega||0) : 0;
+  const c = efeitoCupom(sub, entBase), ent = c.frete ? 0 : entBase;
+  return {ls, sub, ent, entBase, cup:c, total:r2(Math.max(0, sub - c.desc + ent))};
+}
+const hojeStr = () => tzDate(new Date());
+function checarCupom(c){
+  if(!c) return "Cupom não encontrado. Confira as letras e os números.";
+  if(c.ativo===false) return "Este cupom não está mais ativo.";
+  if(c.inicio && hojeStr() < c.inicio) return "Este cupom só vale a partir de "+c.inicio.split("-").reverse().join("/")+".";
+  if(c.fim && hojeStr() > c.fim) return "Este cupom expirou em "+c.fim.split("-").reverse().join("/")+".";
+  if(!(c.tipo==="percentual"||c.tipo==="valor") && !c.freteGratis) return "Este cupom não tem desconto configurado.";
+  return "";
+}
+function descreverCupom(c){
+  const p=[];
+  if(c.tipo==="percentual") p.push((+c.valor).toLocaleString("pt-BR",{maximumFractionDigits:1})+"% de desconto");
+  if(c.tipo==="valor") p.push(brl(+c.valor)+" de desconto");
+  if(c.freteGratis) p.push("entrega grátis");
+  return p.join(" + ");
+}
+function msgCupom(txt, tipo){ const m=$("cupomMsg"); m.textContent=txt||""; m.className="cupomMsg"+(tipo?" "+tipo:""); }
+function estadoCupom(){
+  const t=totais();
+  $("cupomIn").readOnly = !!cupom; $("cupomBtn").textContent = cupom ? "Remover" : "Aplicar";
+  if(!cupom) return;
+  if(t.cup.falta) msgCupom("Cupom "+cupom.codigo+" ("+descreverCupom(cupom)+") vale a partir de "+brl(+cupom.minimo)+". Faltam "+brl(t.cup.falta)+".","aviso");
+  else if(cupom.freteGratis && !cupom.tipo && !t.entBase) msgCupom("Cupom "+cupom.codigo+" aplicado. A entrega já é grátis.","ok");
+  else msgCupom("Cupom "+cupom.codigo+" aplicado: "+descreverCupom(cupom)+".","ok");
+}
+async function aplicarCupom(cod, silencioso){
+  cod=String(cod||"").trim().toUpperCase().replace(/[^A-Z0-9]/g,"");
+  if(!cod){ if(!silencioso) msgCupom("Digite o código do cupom.","erro"); return; }
+  if(!be || !be.lerCupom){ msgCupom("Ainda carregando. Tente de novo em instantes.","erro"); return; }
+  $("cupomBtn").disabled=true; if(!silencioso) msgCupom("Conferindo o cupom…");
+  try{
+    const c = await be.lerCupom(cod), erroTxt = checarCupom(c);
+    if(erroTxt){ cupom=null; guarda.set("frutai_cupom",null); msgCupom(erroTxt,"erro"); }
+    else { cupom=Object.assign({},c,{codigo:cod}); guarda.set("frutai_cupom",cod); $("cupomIn").value=cod; }
+  }catch(e){ msgCupom("Não foi possível conferir o cupom agora. Tente de novo.","erro"); }
+  $("cupomBtn").disabled=false; desenharResumo();
+}
+$("fCupom").addEventListener("submit", e => {
+  e.preventDefault();
+  if(cupom){ cupom=null; guarda.set("frutai_cupom",null); $("cupomIn").value=""; msgCupom(""); desenharResumo(); $("cupomIn").focus(); return; }
+  aplicarCupom($("cupomIn").value);
+});
 function desenharResumo(){
   const t = totais(), tem = t.ls.length>0;
   $("secPedido").hidden = !tem; $("secEntrega").hidden = !tem; $("barra").hidden = !tem || !$("vAcomp").hidden;
   if(!tem) return;
   $("resumo").innerHTML = t.ls.map(l=>'<div><span>'+qtd(l.q,l.un)+' · '+esc(l.n)+'</span><span class="num">'+brl(l.v)+'</span></div>').join("")+
-    '<div><span>Entrega</span><span class="num">'+(t.ent?brl(t.ent):"Grátis")+'</span></div><div class="tot"><span>Total estimado</span><span class="num">'+brl(t.total)+'</span></div>';
-  $("bItens").textContent = t.ls.length+(t.ls.length===1?" produto":" produtos")+(t.ent?" + entrega":"");
+    (t.cup.desc?'<div class="desc"><span>Cupom '+esc(cupom.codigo)+'</span><span class="num">− '+brl(t.cup.desc)+'</span></div>':'')+
+    '<div'+(t.cup.frete?' class="desc"':'')+'><span>Entrega'+(t.cup.frete?' (cupom)':'')+'</span><span class="num">'+(t.cup.frete?'<s style="opacity:.6;font-weight:600">'+brl(t.entBase)+'</s> Grátis':(t.ent?brl(t.ent):"Grátis"))+'</span></div><div class="tot"><span>Total estimado</span><span class="num">'+brl(t.total)+'</span></div>';
+  estadoCupom();
+  $("bItens").textContent = t.ls.length+(t.ls.length===1?" produto":" produtos")+(t.ent?" + entrega":"")+(t.cup.vale?" · com cupom":"");
   $("bTotal").textContent = brl(t.total);
   const falta = (+loja.minimo||0) - t.sub;
   $("btnEnviar").disabled = loja.aberta===false;
@@ -386,6 +454,7 @@ function montarPedido(){
   }
   if(local){ end.lat=local.lat; end.lng=local.lng; }
   const d={origem:"site",status:"novo",dia:tzDate(new Date()),cliente:nome.slice(0,80),telefone:tel,itens:t.ls,subtotal:t.sub,entrega:t.ent,total:t.total,pagamento:marcado("pag")||"Pix",end};
+  if(cupom && t.cup.vale){ d.cupom=cupom.codigo; d.desconto=t.cup.desc; if(t.cup.frete){ d.freteGratis=true; d.entregaOriginal=t.entBase; } }
   if(d.pagamento==="Dinheiro"){ const tr=lerValor($("cTroco").value); if(!isNaN(tr)) d.troco=tr; }
   const obs=$("cObs").value.trim(); if(obs) d.obs=obs.slice(0,400);
   return d;
@@ -400,7 +469,7 @@ $("fPedido").addEventListener("submit", async e => {
   try{
     const id = await be.criarPedido(d);
     guarda.set("frutai_cliente",{nome:d.cliente,tel:d.telefone,end:Object.assign({},d.end,{lat:undefined,lng:undefined})});
-    guarda.set("frutai_pedido",id); carrinho={}; guarda.set("frutai_carrinho",null);
+    guarda.set("frutai_pedido",id); carrinho={}; guarda.set("frutai_carrinho",null); cupom=null; guarda.set("frutai_cupom",null); $("cupomIn").value=""; msgCupom("");
     acompanhar(id);
   }catch(err){
     erro("Não foi possível enviar o pedido. Confira a internet e tente de novo.");
@@ -430,7 +499,8 @@ function mostrarPedido(p){
   $("aSub").textContent = cancel ? "Este pedido foi cancelado pela loja. Se tiver dúvida, fale com a gente." : "Esta página atualiza sozinha. Pode deixar aberta para acompanhar.";
   $("aEtapas").innerHTML = cancel ? "" : ETAPAS.map((x,i)=>'<div class="etapa '+(i<idx||(i===idx&&x[0]==="entregue")?"feita":i===idx?"atual":"")+'"><i>'+(i<idx||(i===idx&&x[0]==="entregue")?"✓":i+1)+'</i><div><b>'+x[1]+'</b><small>'+x[2]+'</small></div></div>').join("");
   $("aResumo").innerHTML = (p.itens||[]).map(l=>'<div><span>'+qtd(+l.q||0,l.un||"kg")+' · '+esc(l.n)+'</span><span class="num">'+brl(l.v)+'</span></div>').join("")+
-    '<div><span>Entrega</span><span class="num">'+(p.entrega?brl(p.entrega):"Grátis")+'</span></div><div class="tot"><span>Total'+(p.status==="novo"||p.status==="separando"?" estimado":"")+'</span><span class="num">'+brl(p.total)+'</span></div>';
+    (p.desconto?'<div class="desc"><span>Cupom '+esc(p.cupom||"")+'</span><span class="num">− '+brl(p.desconto)+'</span></div>':'')+
+    '<div><span>Entrega'+(p.freteGratis?' (cupom)':'')+'</span><span class="num">'+(p.entrega?brl(p.entrega):"Grátis")+'</span></div><div class="tot"><span>Total'+(p.status==="novo"||p.status==="separando"?" estimado":"")+'</span><span class="num">'+brl(p.total)+'</span></div>';
   $("aEnd").textContent = "Pagamento: "+(p.pagamento||"")+(p.troco?" (troco para "+brl(p.troco)+")":"")+" · Entrega em: "+textoEnd(p.end);
 }
 function acompanhar(id){
@@ -459,6 +529,9 @@ backend().then(b => {
   be.verLoja(l => { loja=Object.assign({aberta:true,taxaEntrega:0,minimo:0},l||{}); desenharLoja();
     const w=dig(loja.whatsapp); $("aLoja").hidden=w.length<10; if(w.length>=10) $("aLoja").href="https://wa.me/55"+w.replace(/^55(?=\d{10,11}$)/,""); });
   const salvo = guarda.get("frutai_pedido"); if(salvo) acompanhar(salvo);
+  let doLink = ""; try{ doLink = new URLSearchParams(location.search).get("cupom")||""; }catch(e){}
+  const cod = doLink || guarda.get("frutai_cupom");
+  if(cod){ $("cupomIn").value=String(cod).toUpperCase(); aplicarCupom(cod, !doLink); }
 }).catch(() => { $("produtos").innerHTML=""; const g=$("erroGeral"); g.textContent="Não foi possível abrir a loja. Confira a internet e recarregue a página."; g.hidden=false; });
 })();
 </script>

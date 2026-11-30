@@ -104,6 +104,15 @@ main{max-width:1120px;margin:0 auto;padding:16px 16px 48px;display:flex;flex-dir
 .ped .tot{display:flex;justify-content:space-between;font-weight:800;font-size:16px;border-top:1px dashed var(--linha);padding-top:8px}
 .ped .acoes{display:flex;gap:6px;flex-wrap:wrap}
 .vazio{color:var(--texto2);font-size:14px;padding:12px 0}
+.cupGrade{display:grid;grid-template-columns:minmax(0,360px) minmax(0,1fr);gap:16px;align-items:start}
+@media (max-width:820px){.cupGrade{grid-template-columns:minmax(0,1fr)}}
+.cup{border:1px solid var(--linha);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:8px;background:var(--fundo)}
+.cup + .cup{margin-top:10px}
+.cup .topo{display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap}
+.cup code{font-family:inherit;font-weight:900;font-size:18px;letter-spacing:.05em;color:var(--verde)}
+.cup .det{font-size:13.5px;color:var(--texto2);font-weight:600}
+.cup.off{opacity:.62}
+.cup .acoes{display:flex;gap:6px;flex-wrap:wrap}
 
 .cartao{background:var(--cartao);border:1px solid var(--linha);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:12px;min-width:0}
 .cartao h2{margin:0;font-weight:800;font-size:16px}
@@ -158,6 +167,7 @@ td small{display:block;font-size:11.5px;color:var(--texto2);margin-top:3px}
     <nav class="abas" id="abas" role="tablist" aria-label="Seções" hidden>
       <button role="tab" data-aba="pedidos" aria-selected="true">Pedidos</button>
       <button role="tab" data-aba="produtos" aria-selected="false">Produtos e preços</button>
+      <button role="tab" data-aba="cupons" aria-selected="false">Cupons</button>
       <button role="tab" data-aba="loja" aria-selected="false">Loja</button>
     </nav>
   </div>
@@ -230,6 +240,34 @@ td small{display:block;font-size:11.5px;color:var(--texto2);margin-top:3px}
       <div class="rodape-m">Fotos do Unsplash, de uso livre. Não achou? Use o botão Foto para enviar a sua.</div>
     </div>
   </div>
+
+  <!-- CUPONS -->
+  <section id="aba-cupons" hidden style="display:flex;flex-direction:column;gap:16px">
+    <div class="cupGrade">
+      <div class="cartao">
+        <h2 id="cpTit">Criar cupom</h2>
+        <form id="fCupom" novalidate style="display:flex;flex-direction:column;gap:12px">
+          <div class="campo"><label for="cpCod">Código do cupom</label><input id="cpCod" maxlength="20" autocomplete="off" autocapitalize="characters" placeholder="Ex.: BEMVINDO10" style="text-transform:uppercase;font-weight:800;letter-spacing:.04em"></div>
+          <div class="campo"><label for="cpTipo">Desconto</label>
+            <select id="cpTipo"><option value="percentual">Porcentagem (%)</option><option value="valor">Valor fixo (R$)</option><option value="">Sem desconto (só frete grátis)</option></select></div>
+          <div class="campo" id="cpValorBox"><label for="cpValor" id="cpValorRot">Desconto (%)</label><input id="cpValor" inputmode="decimal" placeholder="Ex.: 10"></div>
+          <label class="auto"><input type="checkbox" id="cpFrete"> Entrega grátis</label>
+          <div class="duo">
+            <div class="campo"><label for="cpMin">Pedido mínimo (R$)</label><input id="cpMin" inputmode="decimal" placeholder="0,00 = sem mínimo"></div>
+            <div class="campo"><label for="cpFim">Vale até (opcional)</label><input type="date" id="cpFim"></div>
+          </div>
+          <div class="campo"><label for="cpIni">Começa a valer em (opcional)</label><input type="date" id="cpIni"></div>
+          <div class="barra"><button class="btn pri" type="submit" id="cpSalvar">Salvar cupom</button><button class="btn" type="button" id="cpCancelar" hidden>Cancelar edição</button></div>
+          <div class="msg" id="cpMsg" role="status"></div>
+        </form>
+      </div>
+      <div class="cartao">
+        <h2>Cupons criados</h2>
+        <p class="nota">O cliente digita o código no site, na parte "Seu pedido". Ou mande o link do cupom: ele abre o site com o cupom já aplicado.</p>
+        <div id="cpLista"></div>
+      </div>
+    </div>
+  </section>
 
   <!-- LOJA -->
   <section id="aba-loja" hidden style="display:flex;flex-direction:column;gap:16px">
@@ -316,6 +354,10 @@ function backend(){
       apagarFoto(id){ return F.deleteDoc(F.doc(db,"publico","foto_"+id)); },
       verLoja(cb,err){ return F.onSnapshot(F.doc(db,"publico","loja"),s=>cb(s.exists()?s.data():{}),err); },
       salvarLoja(d){ return F.setDoc(F.doc(db,"publico","loja"),d); },
+      verCupons(cb,err){ return F.onSnapshot(F.collection(db,"cupons"),s=>cb(s.docs.map(d=>Object.assign({codigo:d.id},d.data()))),err); },
+      salvarCupom(cod,d){ return F.setDoc(F.doc(db,"cupons",cod),d); },
+      apagarCupom(cod){ return F.deleteDoc(F.doc(db,"cupons",cod)); },
+      async contarUsos(cod){ const r=await F.getCountFromServer(F.query(F.collection(db,"pedidos"),F.where("cupom","==",cod))); return r.data().count; },
       verPrecos(cb){ return F.onSnapshot(F.doc(db,"config","precos"),s=>cb(s.exists()?(s.data().itens||{}):{}),()=>{}); }
     };
   });
@@ -359,7 +401,7 @@ function cartao(o){
     '<ul>'+(o.itens||[]).map(l=>'<li><span><b>'+qtd(l.q,l.un)+'</b> '+esc(l.n)+'</span><span class="num">'+brl(l.v)+'</span></li>').join("")+'</ul>'+
     (o.obs?'<div class="bloco"><span><b>Obs.:</b> '+esc(o.obs)+'</span></div>':'')+
     '<div class="bloco">'+enderecoHtml(o.end)+'</div>'+
-    '<div class="bloco"><span><b>'+esc(o.pagamento||"")+'</b>'+(o.troco?' · troco para '+brl(o.troco):'')+(o.entrega?' · entrega '+brl(o.entrega):' · entrega grátis')+'</span></div>'+
+    '<div class="bloco"><span><b>'+esc(o.pagamento||"")+'</b>'+(o.troco?' · troco para '+brl(o.troco):'')+(o.entrega?' · entrega '+brl(o.entrega):' · entrega grátis')+'</span>'+(o.cupom?'<span><b>Cupom '+esc(o.cupom)+'</b>'+(o.desconto?' · desconto de '+brl(o.desconto):'')+(o.freteGratis?' · frete grátis'+(o.entregaOriginal?' (era '+brl(o.entregaOriginal)+')':''):'')+'</span>':'')+'</div>'+
     '<div class="tot"><span>Total'+(o.ajustado?" (ajustado)":"")+'</span><span class="num">'+brl(o.total)+'</span></div>'+aj+
     '<div class="acoes">'+ac+'</div></article>';
 }
@@ -549,8 +591,71 @@ const linkCli = (() => { try{ return new URL("../", location.href).href; }catch(
 $("linkCli").textContent = linkCli;
 $("linkCopiar").addEventListener("click", () => { const b=$("linkCopiar"); try{ navigator.clipboard.writeText(linkCli).then(()=>{ b.textContent="Copiado"; setTimeout(()=>{ b.textContent="Copiar link"; },2000); },()=>{}); }catch(e){} });
 
+/* ---------- cupons ---------- */
+let cupons=[], editCupom=null, usos={};
+const dataBR = s => s ? s.split("-").reverse().join("/") : "";
+function rotValorCupom(){ const t=$("cpTipo").value; $("cpValorBox").hidden = !t; $("cpValorRot").textContent = t==="valor" ? "Desconto (R$)" : "Desconto (%)"; $("cpValor").placeholder = t==="valor" ? "Ex.: 5,00" : "Ex.: 10"; }
+$("cpTipo").addEventListener("change", rotValorCupom);
+function resumoCupom(c){
+  const p=[];
+  if(c.tipo==="percentual") p.push((+c.valor).toLocaleString("pt-BR",{maximumFractionDigits:1})+"% de desconto");
+  if(c.tipo==="valor") p.push(brl(+c.valor)+" de desconto");
+  if(c.freteGratis) p.push("entrega grátis");
+  return p.join(" + ") || "sem benefício";
+}
+function situacao(c){
+  const h=tzDate(new Date());
+  if(c.ativo===false) return ["Pausado","st cancelado"];
+  if(c.fim && h>c.fim) return ["Vencido","st cancelado"];
+  if(c.inicio && h<c.inicio) return ["Agendado","st saiu"];
+  return ["Ativo","st entregue"];
+}
+function linkCupom(cod){ return linkCli + "?cupom=" + encodeURIComponent(cod); }
+function desenharCupons(){
+  if(!cupons.length){ $("cpLista").innerHTML='<p class="vazio">Nenhum cupom ainda. Crie o primeiro ao lado, por exemplo BEMVINDO10 com 10% de desconto.</p>'; return; }
+  const ord=cupons.slice().sort((a,b)=>a.codigo.localeCompare(b.codigo));
+  $("cpLista").innerHTML = ord.map(c => { const s=situacao(c), k=esc(c.codigo);
+    const det=[resumoCupom(c)]; if(+c.minimo>0) det.push("pedido mínimo "+brl(+c.minimo)); if(c.inicio) det.push("a partir de "+dataBR(c.inicio)); if(c.fim) det.push("até "+dataBR(c.fim));
+    return '<div class="cup'+(s[0]==="Ativo"?"":" off")+'"><div class="topo"><code>'+k+'</code><span class="'+s[1]+'">'+s[0]+'</span></div><div class="det">'+esc(det.join(" · "))+'</div>'+
+      '<div class="det">Usado em <b data-usos="'+k+'">'+(usos[c.codigo]!=null?usos[c.codigo]:"…")+'</b> pedido(s)</div>'+
+      '<div class="acoes"><button class="btn mini" type="button" data-cplink="'+k+'">Copiar link</button><button class="btn mini" type="button" data-cpeditar="'+k+'">Editar</button><button class="btn mini" type="button" data-cpativo="'+k+'">'+(c.ativo===false?"Ativar":"Pausar")+'</button><button class="btn mini perigo" type="button" data-cpapagar="'+k+'">Excluir</button></div></div>'; }).join("");
+  ord.forEach(c => { if(usos[c.codigo]==null && be.contarUsos){ usos[c.codigo]="…"; be.contarUsos(c.codigo).then(n=>{ usos[c.codigo]=n; const el=document.querySelector('[data-usos="'+c.codigo+'"]'); if(el) el.textContent=n; }).catch(()=>{ usos[c.codigo]="?"; }); } });
+}
+function limparCupom(){ editCupom=null; ["cpCod","cpValor","cpMin","cpFim","cpIni"].forEach(id=>$(id).value=""); $("cpTipo").value="percentual"; $("cpFrete").checked=false; $("cpCod").readOnly=false; $("cpTit").textContent="Criar cupom"; $("cpSalvar").textContent="Salvar cupom"; $("cpCancelar").hidden=true; rotValorCupom(); }
+$("cpCancelar").addEventListener("click", () => { limparCupom(); $("cpMsg").textContent=""; });
+$("fCupom").addEventListener("submit", e => {
+  e.preventDefault();
+  const m=$("cpMsg"), erro=t=>{ m.textContent=t; m.className="msg erro"; };
+  const cod=$("cpCod").value.trim().toUpperCase().replace(/[^A-Z0-9]/g,"");
+  if(cod.length<3) return erro("O código precisa de pelo menos 3 letras ou números, sem espaço.");
+  const tipo=$("cpTipo").value, valor=lerValor($("cpValor").value), min=lerValor($("cpMin").value), frete=$("cpFrete").checked;
+  if(tipo && (isNaN(valor)||valor<=0)) return erro("Informe o valor do desconto.");
+  if(tipo==="percentual" && valor>100) return erro("A porcentagem precisa ser no máximo 100%.");
+  if(!tipo && !frete) return erro("Escolha um desconto, a entrega grátis, ou os dois.");
+  if(isNaN(min)) return erro("Confira o pedido mínimo. Use só números, como 50,00.");
+  const ini=$("cpIni").value, fim=$("cpFim").value;
+  if(ini && fim && fim<ini) return erro("A data final precisa ser depois da data de início.");
+  if(!editCupom && cupons.some(c=>c.codigo===cod)) return erro("Já existe um cupom "+cod+". Use outro código ou edite o existente.");
+  const antigo = cupons.find(c=>c.codigo===cod) || {};
+  const d={tipo:tipo||"",valor:tipo?valor:0,freteGratis:frete,minimo:min||0,inicio:ini||"",fim:fim||"",ativo:antigo.ativo!==false,criado:antigo.criado||Date.now()};
+  m.textContent="Salvando…"; m.className="msg";
+  be.salvarCupom(cod,d).then(()=>{ m.textContent="Cupom "+cod+" salvo."; m.className="msg"; limparCupom(); })
+    .catch(err=>erro(err&&err.code==="permission-denied"?"O Firebase recusou. Confira as regras do Firestore.":"Não foi possível salvar. Confira a internet e tente de novo."));
+});
+$("cpLista").addEventListener("click", e => {
+  const lk=e.target.closest("[data-cplink]"), ed=e.target.closest("[data-cpeditar]"), at=e.target.closest("[data-cpativo]"), ap=e.target.closest("[data-cpapagar]");
+  if(lk){ const t=linkCupom(lk.dataset.cplink); try{ navigator.clipboard.writeText(t).then(()=>{ lk.textContent="Link copiado"; setTimeout(()=>{ lk.textContent="Copiar link"; },2000); },()=>{ lk.textContent=t; }); }catch(_){ lk.textContent=t; } }
+  else if(ed){ const c=cupons.find(x=>x.codigo===ed.dataset.cpeditar); if(!c) return; editCupom=c.codigo;
+    $("cpCod").value=c.codigo; $("cpCod").readOnly=true; $("cpTipo").value=c.tipo||""; $("cpValor").value=c.tipo?campoValor(c.valor):""; $("cpFrete").checked=!!c.freteGratis; $("cpMin").value=campoValor(c.minimo); $("cpIni").value=c.inicio||""; $("cpFim").value=c.fim||"";
+    rotValorCupom(); $("cpTit").textContent="Editar cupom "+c.codigo; $("cpSalvar").textContent="Salvar alteração"; $("cpCancelar").hidden=false; $("cpValor").focus(); }
+  else if(at){ const c=cupons.find(x=>x.codigo===at.dataset.cpativo); if(!c) return; const d=Object.assign({},c); delete d.codigo; d.ativo=c.ativo===false; be.salvarCupom(c.codigo,d).catch(erroFb); }
+  else if(ap){ if(ap.dataset.certeza){ be.apagarCupom(ap.dataset.cpapagar).catch(erroFb); if(editCupom===ap.dataset.cpapagar) limparCupom(); }
+    else { ap.dataset.certeza="1"; ap.textContent="Confirmar exclusão"; setTimeout(()=>{ if(ap.isConnected){ delete ap.dataset.certeza; ap.textContent="Excluir"; } },4000); } }
+});
+rotValorCupom();
+
 /* ---------- abas e login ---------- */
-const ABAS=["pedidos","produtos","loja"];
+const ABAS=["pedidos","produtos","cupons","loja"];
 function abrir(a){ if(!ABAS.includes(a)) a="pedidos"; ABAS.forEach(x=>{ $("aba-"+x).hidden = x!==a; }); document.querySelectorAll("#abas button").forEach(b=>b.setAttribute("aria-selected", b.dataset.aba===a?"true":"false")); }
 $("abas").addEventListener("click", e => { const b=e.target.closest("button"); if(b){ abrir(b.dataset.aba); try{ location.hash=b.dataset.aba; }catch(_){} } });
 window.addEventListener("hashchange", () => abrir(location.hash.slice(1)));
@@ -561,6 +666,7 @@ function entrou(){
   ouvirDia();
   paradas.push(be.verCatalogo(i => { cat=i||{}; if(!sujo){ doCatalogo(); desenharProdutos(); } }, erroFb));
   paradas.push(be.verLoja(l => { loja=l||{}; if(document.activeElement && $("fLoja").contains(document.activeElement)) return; preencherLoja(); }, erroFb));
+  paradas.push(be.verCupons(l => { cupons=l||[]; desenharCupons(); }, () => { $("cpLista").innerHTML='<p class="vazio">Não consegui carregar os cupons. Confira se as regras do Firestore incluem a coleção de cupons.</p>'; }));
   paradas.push(be.verPrecos(p => { precos=p||{}; if(!sujo) desenharProdutos(); else desenharProdutos(); }));
 }
 function saiu(){ if(pararDia){ pararDia(); pararDia=null; } paradas.forEach(f=>{ try{ f&&f(); }catch(e){} }); paradas=[]; pedidos=[]; vistos={}; mostrar("login"); }
