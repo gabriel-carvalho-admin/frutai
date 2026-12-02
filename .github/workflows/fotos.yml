@@ -1,0 +1,22 @@
+name: baixar-fotos
+on:
+  push:
+    paths: ['fotos/lista.txt']
+permissions:
+  contents: write
+jobs:
+  baixar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          mkdir -p fotos/img
+          while read nome id; do
+            [ -z "$nome" ] && continue
+            curl -sfL "https://images.unsplash.com/photo-${id}?w=900&h=900&fit=crop&crop=entropy&auto=format&fm=jpg&q=85" -o "fotos/img/${nome}.jpg" || echo "falhou $nome"
+          done < fotos/lista.txt
+          git config user.name github-actions
+          git config user.email github-actions@users.noreply.github.com
+          git add fotos/img
+          git commit -m "Fotos para as artes" || true
+          git push
